@@ -49,7 +49,7 @@ jobs:
             --run-url '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}' \
             --output comment.md
 
-      - uses: marocchino/sticky-pull-request-comment@v3.0.5
+      - uses: marocchino/sticky-pull-request-comment@v4.0.0
         with:
           header: '${{ inputs.header }}'
           path: comment.md
