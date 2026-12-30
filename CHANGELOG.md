@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0](https://github.com/liara-engine/.github/compare/v2.2.1...v2.3.0) (2026-12-30)
+
+
+### Features
+
+* **workflow:** check the versions of a manifest's artifacts ([#55](https://github.com/liara-engine/.github/issues/55)) ([9a3e5ca](https://github.com/liara-engine/.github/commit/9a3e5ca674aeeee75c166951c79dd210cce53ac5))
+
 ## [2.2.1](https://github.com/liara-engine/.github/compare/v2.2.0...v2.2.1) (2026-11-13)
 
 
