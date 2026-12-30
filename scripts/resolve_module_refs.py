@@ -33,6 +33,9 @@ SCHEMA_URL = "https://liara-engine.github.io/liara/schemas/module-manifest-v2.sc
 
 DEV = "dev"
 VERSION_RE = re.compile(r"^(?:dev|\d+\.\d+\.\d+)$")
+# An ABI target may also be an alpha, `2.0.0-alpha.1`. A repository's own alphas have no row, so its
+# version lines hold none (liara's ADR 0020).
+ABI_RE = re.compile(r"^(?:dev|(\d+)\.(\d+)\.(\d+)(?:-alpha\.([1-9]\d*))?)$")
 
 # Kinds whose own versions are not built against an ABI: a contract's versions *are* the ABI, and
 # infrastructure has no ABI relation at all.
@@ -54,12 +57,15 @@ class Table:
 
 def version_key(text: str) -> tuple:
     """Sort key over manifest version strings. ``dev`` ranks above every numbered version, being
-    the one still being written; a malformed key ranks below everything rather than raising, so an
-    error message can still list what the manifest holds."""
+    the one still being written, and an alpha below the final version it leads to; a malformed key
+    ranks below everything rather than raising, so an error message can still list what the manifest
+    holds."""
     if text == DEV:
         return (2,)
-    if VERSION_RE.match(text):
-        return (1,) + tuple(int(part) for part in text.split("."))
+    match = ABI_RE.match(text)
+    if match:
+        major, minor, patch, alpha = match.groups()
+        return (1, int(major), int(minor), int(patch), alpha is None, int(alpha or 0))
     return (0, text)
 
 
@@ -149,8 +155,8 @@ def abi_anchors(entry: object, where: str) -> tuple[list[str], str]:
         raise ResolutionError(f"{where} declares an empty abi target")
 
     for anchor in anchors:
-        if not isinstance(anchor, str) or not VERSION_RE.match(anchor):
-            raise ResolutionError(f"{where} declares {anchor!r}, which is not a version or 'dev'")
+        if not isinstance(anchor, str) or not ABI_RE.match(anchor):
+            raise ResolutionError(f"{where} declares {anchor!r}, which is not a version, an alpha or 'dev'")
 
     return anchors, note
 
