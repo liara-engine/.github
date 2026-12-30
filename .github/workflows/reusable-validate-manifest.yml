@@ -110,7 +110,7 @@ jobs:
           python3 .github-shared-core/scripts/manifest_versions.py --package "$PACKAGE" | tee -a comment.md
 
       - if: always() && github.event.pull_request != null
-        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        uses: marocchino/sticky-pull-request-comment@v4.0.2
         with:
           path: comment.md
           header: 'validate-manifest'
