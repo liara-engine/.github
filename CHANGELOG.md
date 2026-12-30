@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.0](https://github.com/liara-engine/.github/compare/v2.3.0...v2.4.0) (2026-12-30)
+
+
+### Features
+
+* **workflow:** handle pre-releases of a module and of the ABI ([#57](https://github.com/liara-engine/.github/issues/57)) ([485334a](https://github.com/liara-engine/.github/commit/485334a439d3ca89921257ada0a7a4c848164b43))
+
 ## [2.3.0](https://github.com/liara-engine/.github/compare/v2.2.1...v2.3.0) (2026-12-30)
 
 
