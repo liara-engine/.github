@@ -163,13 +163,39 @@ jobs:
             echo "repo=$repo"
             echo "version=$version"
             echo "label=$label"
+            echo "root=$root"
           } >> "$GITHUB_OUTPUT"
+
+      # One pre-release per module is online at a time (liara's ADR 0020), so
+      # publishing a version retires every alpha that precedes it. It happens
+      # here, in the same push as the version that replaces them: an alpha is
+      # never gone before its successor is there. `site-refresh` checks these
+      # tools out again, into the same place and at the same ref.
+      - if: steps.place.outputs.root != 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository_owner }}/docs-shared
+          ref: ${{ inputs.docs-shared-ref }}
+          sparse-checkout: tools
+          path: .liara-site-tools
+          token: ${{ secrets.read-token || github.token }}
+
+      - name: Retire the pre-releases this version replaces
+        id: retire
+        if: steps.place.outputs.root != 'true'
+        env:
+          REPO: ${{ steps.place.outputs.repo }}
+          VERSION: ${{ steps.place.outputs.version }}
+        run: |
+          python3 .liara-site-tools/tools/retire-prereleases.py \
+            --site output-repository/site --repo "$REPO" --version "$VERSION" \
+            --github-output "$GITHUB_OUTPUT"
 
       - uses: ./.github-shared-core/.github/actions/site-refresh
         with:
           site: output-repository/site
           docs-shared-ref: ${{ inputs.docs-shared-ref }}
-          collect-garbage: ${{ inputs.collect-garbage }}
+          collect-garbage: ${{ inputs.collect-garbage || (steps.retire.outputs.retired || '0') != '0' }}
           token: ${{ secrets.read-token }}
 
       - run: |
