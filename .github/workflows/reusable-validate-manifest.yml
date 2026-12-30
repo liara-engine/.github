@@ -4,7 +4,9 @@ on:
   workflow_call:
     inputs:
       package:
-        description: 'The package key in the .release-please-manifest.json to validate against the manifest.json'
+        description: >
+          The .release-please-manifest.json key whose version is checked against the top-level `versions` of
+          manifest.json. The packages its `artifacts` declare are checked as well, without being listed here.
         required: false
         type: string
         default: '.'
@@ -103,36 +105,9 @@ jobs:
       - env:
           PACKAGE: ${{ inputs.package }}
         run: |
-          if [ ! -f manifest.json ] || [ ! -f .release-please-manifest.json ]; then
-            echo "No manifest.json or .release-please-manifest.json found, skipping version validation."
-            exit 0
-          fi
-          
-          TARGET_VERSION=$(jq -r --arg pkg "$PACKAGE" '.[$pkg] // empty' .release-please-manifest.json)
-          echo "Target version: $TARGET_VERSION"
-          
-          if [ -z "$TARGET_VERSION" ]; then
-            echo "Unable to determine target version"
-            echo "" >> comment.md
-            echo "## Version Validation Results" >> comment.md
-            echo "" >> comment.md
-            echo "- **ERROR**: Unable to determine target version from .release-please-manifest.json" >> comment.md
-            exit 1
-          fi
-          
-          EXISTS=$(jq --arg ver "$TARGET_VERSION" '.versions | has($ver)' manifest.json)
-            if [ "$EXISTS" != "true" ]; then
-                echo "" >> comment.md
-                echo "## Version Validation Results" >> comment.md
-                echo "" >> comment.md
-                echo "- **ERROR**: Target version $TARGET_VERSION does not exist in manifest.json" >> comment.md
-                exit 1
-            else
-                echo "" >> comment.md
-                echo "## Version Validation Results" >> comment.md
-                echo "" >> comment.md
-                echo "Target version $TARGET_VERSION exists in manifest.json" >> comment.md
-            fi
+          set -o pipefail
+          echo "" >> comment.md
+          python3 .github-shared-core/scripts/manifest_versions.py --package "$PACKAGE" | tee -a comment.md
 
       - if: always() && github.event.pull_request != null
         uses: marocchino/sticky-pull-request-comment@v3.0.5
