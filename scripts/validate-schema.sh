@@ -28,6 +28,16 @@ if [ -z "${SCHEMA_URL}" ]; then
     exit 2
 fi
 
+# Schemas nothing new may declare. They stay served, because published tags declare them and the documentation of an
+# old tag can be rebuilt, so validating against them would still succeed: the refusal has to be here.
+case "${SCHEMA_URL}" in
+    https://liara-engine.github.io/liara/schemas/module-manifest.schema.json)
+        echo "ERROR: $JSON_FILE declares the v1 manifest schema, which is retired." >&2
+        echo "Use https://liara-engine.github.io/liara/schemas/module-manifest-v2.schema.json instead." >&2
+        exit 5
+        ;;
+esac
+
 if [ -z "${SCHEMA_CACHE_DIR:-}" ]; then
     CACHE_DIR=$(mktemp -d)
     trap 'rm -rf "$CACHE_DIR"' EXIT
