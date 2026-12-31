@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.0](https://github.com/liara-engine/.github/compare/v2.4.0...v2.5.0) (2026-12-31)
+
+
+### Features
+
+* **workflow:** run the GPU and display tests on Windows ([#59](https://github.com/liara-engine/.github/issues/59)) ([b1dbbf0](https://github.com/liara-engine/.github/commit/b1dbbf03d5db03f417fb7a13ccdf7ec2256efdc9))
+
 ## [2.4.0](https://github.com/liara-engine/.github/compare/v2.3.0...v2.4.0) (2026-12-30)
 
 
