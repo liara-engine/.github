@@ -17,6 +17,8 @@ on:
         description: >
           JSON array of legs. Each entry: name, os, configure, build, test, toolchain.
           Defaults to the full matrix; a repository with nothing to build narrows it.
+          On a Windows leg, `software-vulkan` also runs the labels excluded below, on a Vulkan driver that needs no
+          GPU, and `upload-launcher` keeps the launcher as an artifact for a week.
         required: false
         type: string
         default: >-
@@ -27,15 +29,16 @@ on:
             {"name": "linux-clang-release",  "os": "ubuntu-24.04",  "configure": "linux-release-clang",       "build": "linux-release-clang",       "test": "linux-release-clang",       "toolchain": "clang", "cross-language": false, "vulkan-validation-layers": false},
             {"name": "linux-shared-link",    "os": "ubuntu-24.04",  "configure": "linux-debug-clang-link",    "build": "linux-debug-clang-link",    "test": "linux-debug-clang-link",    "toolchain": "clang", "cross-language": false, "vulkan-validation-layers": true},
             {"name": "linux-shared-runtime", "os": "ubuntu-24.04",  "configure": "linux-debug-clang-runtime", "build": "linux-debug-clang-runtime", "test": "linux-debug-clang-runtime", "toolchain": "clang", "cross-language": false, "vulkan-validation-layers": true},
-            {"name": "windows-debug",        "os": "windows-2022",  "configure": "windows",                   "build": "windows-debug",             "test": "windows-debug",             "toolchain": "",      "cross-language": false},
-            {"name": "windows-release",      "os": "windows-2022",  "configure": "windows",                   "build": "windows-release",           "test": "windows-release",           "toolchain": "",      "cross-language": false},
-            {"name": "windows-runtime",      "os": "windows-2022",  "configure": "windows-runtime",           "build": "windows-debug-runtime",     "test": "windows-debug-runtime",     "toolchain": "",      "cross-language": false}
+            {"name": "windows-debug",        "os": "windows-2022",  "configure": "windows",                   "build": "windows-debug",             "test": "windows-debug",             "toolchain": "",      "cross-language": false, "software-vulkan": true},
+            {"name": "windows-release",      "os": "windows-2022",  "configure": "windows",                   "build": "windows-release",           "test": "windows-release",           "toolchain": "",      "cross-language": false, "software-vulkan": true, "upload-launcher": true},
+            {"name": "windows-runtime",      "os": "windows-2022",  "configure": "windows-runtime",           "build": "windows-debug-runtime",     "test": "windows-debug-runtime",     "toolchain": "",      "cross-language": false, "software-vulkan": true}
           ]
 
       ctest-exclude-labels:
         description: >
           CTest label regex to exclude. Selection is by exclusion: `gpu` needs a Vulkan device and `display` a real
-          window-system session, and no GitHub-hosted runner offers either.
+          window-system session, which the Linux runners do not offer. A `software-vulkan` leg runs these labels in a
+          step of their own.
         required: false
         type: string
         default: 'gpu|display'
@@ -116,6 +119,17 @@ jobs:
       - if: ${{ steps.build.outputs.status != '0' }}
         run: exit 1
 
+      # What it takes to run the launcher without building it, under Wine for instance.
+      - if: ${{ matrix.leg['upload-launcher'] }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: liara-launcher-${{ matrix.leg.name }}
+          path: |
+            _root/workspace/build/${{ matrix.leg.configure }}/bin/Release/liara_launcher.exe
+            _root/workspace/build/${{ matrix.leg.configure }}/bin/Release/*.dll
+          if-no-files-found: error
+          retention-days: 7
+
       - id: test
         shell: bash
         working-directory: _root/workspace
@@ -135,6 +149,43 @@ jobs:
             --out "ci-report-build-and-test-${{ matrix.leg.name }}"
 
       - if: ${{ steps.test.outputs.status != '0' }}
+        run: exit 1
+
+      # After the tests above and not before: some of them check what the renderer does without a Vulkan driver, and once
+      # this one is registered no environment variable can hide it from an elevated process.
+      - if: ${{ matrix.leg['software-vulkan'] }}
+        shell: bash
+        run: bash .github-shared-core/scripts/install-software-vulkan-windows.sh "$RUNNER_TEMP/software-vulkan"
+
+      # One at a time: the driver uses every core, and the tests have timeouts.
+      - id: vulkan-test
+        if: ${{ matrix.leg['software-vulkan'] }}
+        shell: bash
+        working-directory: _root/workspace
+        run: |
+          set +e
+          ctest --preset '${{ matrix.leg.test }}' --label-regex '${{ inputs.ctest-exclude-labels }}' --parallel 1 --no-tests=error --output-on-failure 2>&1 | tee vulkan-test.log
+          echo "status=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+      - if: ${{ matrix.leg['software-vulkan'] }}
+        shell: bash
+        run: |
+          bash .github-shared-core/scripts/report_fragment.sh \
+            --section 1 --section-name 'Build' \
+            --step 4 --step-name 'Test on software Vulkan' \
+            --leg "${{ matrix.leg.name }}" \
+            --status '${{ steps.vulkan-test.outputs.status }}' \
+            --log _root/workspace/vulkan-test.log \
+            --out "ci-report-software-vulkan-${{ matrix.leg.name }}"
+
+      - if: ${{ matrix.leg['software-vulkan'] }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-report-software-vulkan-${{ matrix.leg.name }}
+          path: ci-report-software-vulkan-${{ matrix.leg.name }}
+          retention-days: 1
+
+      - if: ${{ matrix.leg['software-vulkan'] && steps.vulkan-test.outputs.status != '0' }}
         run: exit 1
 
       - if: always()
