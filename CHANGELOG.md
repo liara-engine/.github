@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.0](https://github.com/liara-engine/.github/compare/v2.6.0...v2.7.0) (2027-01-01)
+
+
+### Features
+
+* **workflow:** fill the vcpkg cache from the default branch ([#63](https://github.com/liara-engine/.github/issues/63)) ([5ac613c](https://github.com/liara-engine/.github/commit/5ac613c15702052bb17d58b39349fcead1149fc5))
+
 ## [2.6.0](https://github.com/liara-engine/.github/compare/v2.5.0...v2.6.0) (2027-01-01)
 
 
