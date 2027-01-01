@@ -87,6 +87,12 @@ jobs:
                 echo '```text' >> comment.md
                 echo "${ajv_outputs[$i]}" >> comment.md
                 echo '```' >> comment.md
+              elif [ "${failure_codes[$i]}" -eq 5 ]; then
+                echo "- **ERROR**: ${failed_files[$i]} declares a retired schema" >> comment.md
+                echo "" >> comment.md
+                echo '```text' >> comment.md
+                echo "${ajv_outputs[$i]}" >> comment.md
+                echo '```' >> comment.md
               else
                 echo "- **ERROR**: Unknown error for ${failed_files[$i]} (exit code ${failure_codes[$i]})" >> comment.md
                 echo "" >> comment.md
