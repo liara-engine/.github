@@ -1,0 +1,63 @@
+name: reusable-warm-vcpkg-cache
+
+# Builds the vcpkg dependencies on the default branch, for the pull requests to restore. GitHub scopes a cache to
+# the ref that saved it, and a pull request reads only its own and its base branch's. The CI runs on pull requests
+# alone, so without this every new one rebuilds shaderc, SPIRV-Tools and glslang on each leg, about ten minutes.
+# Nothing of the engine is built or tested here: the configure step is what makes vcpkg install.
+#
+# Callers run it when their manifest changes, and daily: the merged manifest also depends on the other modules, the
+# runner images change under the key, and GitHub evicts an entry nobody has read for seven days. A run that finds
+# its entry only restores it, which takes a minute or two.
+
+on:
+  workflow_call:
+    inputs:
+      module:
+        description: 'Name of the calling repository.'
+        required: true
+        type: string
+
+      matrix:
+        description: >
+          JSON array of legs. Each entry: name, os, configure, toolchain. One leg per OS is enough, since the cache
+          is shared by every preset of an OS.
+        required: false
+        type: string
+        default: >-
+          [
+            {"name": "linux",   "os": "ubuntu-24.04", "configure": "linux-release-gcc", "toolchain": "gcc"},
+            {"name": "windows", "os": "windows-2022", "configure": "windows",           "toolchain": ""}
+          ]
+
+      github-repo-version:
+        description: 'Ref of the org .github repository the composite action is taken from.'
+        required: false
+        type: string
+        default: 'main'
+
+jobs:
+  warm:
+    name: warm (${{ matrix.leg.name }})
+    runs-on: ${{ matrix.leg.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: ${{ fromJson(inputs.matrix) }}
+
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: '${{ github.repository_owner }}/.github'
+          ref: '${{ inputs.github-repo-version }}'
+          path: .github-shared-core
+
+      - uses: ./.github-shared-core/.github/actions/setup-workspace
+        with:
+          module: ${{ inputs.module }}
+          configure-preset: ${{ matrix.leg.configure }}
+          toolchain: ${{ matrix.leg.toolchain }}
+          vcpkg-cache-fallback: 'false'

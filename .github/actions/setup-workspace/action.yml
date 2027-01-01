@@ -31,6 +31,12 @@ inputs:
       meta repository is built against that branch instead; any other value is used as given.
     required: false
     default: 'main'
+  vcpkg-cache-fallback:
+    description: >
+      Whether an older vcpkg cache may be restored when none matches exactly. `false` is for the workflow that fills
+      the cache: starting from nothing keeps the packages of previous runner images out of what it saves.
+    required: false
+    default: 'true'
 
 outputs:
   workspace:
@@ -171,13 +177,26 @@ runs:
           done
         } >> "$GITHUB_STEP_SUMMARY"
 
-    - uses: actions/cache@v6
+    # The runner image is part of the key because vcpkg hashes the compiler and CMake into every package: a cache
+    # built on an older image can match the manifest and still hold nothing usable, and a key that matches exactly
+    # is never saved again.
+    - if: inputs.configure-preset != ''
+      id: runner-image
+      shell: bash
+      run: echo "version=${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+
+    # One entry per OS and not per preset: the presets choose the compiler of the engine, not the one vcpkg builds
+    # the dependencies with, so every leg of an OS needs the same packages. A pull request can only read the caches
+    # of its own ref and of its base branch, so the entry that serves a new one is the one
+    # reusable-warm-vcpkg-cache.yml saves on `main`.
+    - if: inputs.configure-preset != ''
+      uses: actions/cache@v6
       with:
         path: ${{ runner.temp }}/vcpkg-cache
-        key: vcpkg-${{ runner.os }}-${{ inputs.configure-preset }}-${{ hashFiles('_root/workspace/vcpkg.json', '_root/workspace/vcpkg-configuration.json') }}
+        key: vcpkg-${{ runner.os }}-${{ hashFiles('_root/workspace/vcpkg.json', '_root/workspace/vcpkg-configuration.json', '_root/scripts/vcpkg-triplets/*.cmake') }}-${{ steps.runner-image.outputs.version }}
         restore-keys: |
-          vcpkg-${{ runner.os }}-${{ inputs.configure-preset }}-
-          vcpkg-${{ runner.os }}-
+          ${{ inputs.vcpkg-cache-fallback == 'true' && format('vcpkg-{0}-{1}-', runner.os, hashFiles('_root/workspace/vcpkg.json', '_root/workspace/vcpkg-configuration.json', '_root/scripts/vcpkg-triplets/*.cmake')) || '' }}
+          ${{ inputs.vcpkg-cache-fallback == 'true' && format('vcpkg-{0}-', runner.os) || '' }}
 
     - if: inputs.configure-preset != '' && inputs.cross-language != 'true'
       shell: bash
