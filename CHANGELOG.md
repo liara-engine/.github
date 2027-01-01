@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.0](https://github.com/liara-engine/.github/compare/v2.5.0...v2.6.0) (2027-01-01)
+
+
+### Features
+
+* **workflow:** refuse a manifest that declares the v1 schema ([#61](https://github.com/liara-engine/.github/issues/61)) ([adb4106](https://github.com/liara-engine/.github/commit/adb4106c88ddc3a7eb038af345ebd2afb5c6bdb6))
+
 ## [2.5.0](https://github.com/liara-engine/.github/compare/v2.4.0...v2.5.0) (2026-12-31)
 
 
