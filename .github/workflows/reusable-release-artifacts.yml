@@ -10,6 +10,13 @@ on:
       module:
         required: true
         type: string
+      artifact:
+        description: >
+          Name of what is released, when it is not the repository: `launcher` for the meta repository. It names the
+          install components and the archives. Empty means the module.
+        required: false
+        type: string
+        default: ''
       version:
         description: 'Version being released, without the leading v.'
         required: true
@@ -67,6 +74,9 @@ jobs:
         env:
           STAGE: ${{ runner.temp }}/stage
           BUILD: _root/workspace/build/${{ matrix.leg.configure }}
+          ARTIFACT: ${{ inputs.artifact || inputs.module }}
+          # The meta repository is the root of the workspace, and every other repository is a directory of it.
+          MANIFEST: ${{ inputs.module == 'liara' && '_root/manifest.json' || format('_root/workspace/{0}/manifest.json', inputs.module) }}
         run: |
           set -euo pipefail  
           cfg=()
@@ -74,20 +84,21 @@ jobs:
             cfg+=(--config Release)
           fi
           for component in runtime dev; do
-            cmake --install "$BUILD" --prefix "$STAGE" "${cfg[@]}" --component "${{ inputs.module }}-$component"
+            cmake --install "$BUILD" --prefix "$STAGE" "${cfg[@]}" --component "$ARTIFACT-$component"
           done
-          cp "_root/workspace/${{ inputs.module }}/manifest.json" "$STAGE/manifest.json"
+          cp "$MANIFEST" "$STAGE/manifest.json"
 
       - id: pack
         shell: bash
         env:
           STAGE: ${{ runner.temp }}/stage
+          ARTIFACT: ${{ inputs.artifact || inputs.module }}
         run: |
           set -euo pipefail
-          if [[ "${{ inputs.module }}" == liara-* ]]; then
-              BASE="${{ inputs.module }}-${{ inputs.version }}-${{ matrix.leg.platform }}-${{ matrix.leg.tc }}-${{ matrix.leg.linkage }}"
+          if [[ "$ARTIFACT" == liara-* ]]; then
+              BASE="$ARTIFACT-${{ inputs.version }}-${{ matrix.leg.platform }}-${{ matrix.leg.tc }}-${{ matrix.leg.linkage }}"
           else
-              BASE="liara-${{ inputs.module }}-${{ inputs.version }}-${{ matrix.leg.platform }}-${{ matrix.leg.tc }}-${{ matrix.leg.linkage }}"
+              BASE="liara-$ARTIFACT-${{ inputs.version }}-${{ matrix.leg.platform }}-${{ matrix.leg.tc }}-${{ matrix.leg.linkage }}"
           fi
           if [ "${{ matrix.leg.platform }}" = "windows" ]; then
             NAME="$BASE.zip"; (cd "$STAGE" && 7z a -tzip "$RUNNER_TEMP/$NAME" .)
@@ -117,7 +128,9 @@ jobs:
 
       - shell: bash
         working-directory: dist
-        run: sha256sum * > "liara-${{ inputs.module }}-${{ inputs.version }}-SHA256SUMS.txt"
+        env:
+          ARTIFACT: ${{ inputs.artifact || inputs.module }}
+        run: sha256sum * > "liara-$ARTIFACT-${{ inputs.version }}-SHA256SUMS.txt"
 
       - uses: softprops/action-gh-release@v3
         with:
